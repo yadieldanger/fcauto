@@ -23,6 +23,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Display
 import com.smith.fcauto.bot.BotEngine
+import com.smith.fcauto.dataset.DatasetRecorder
 import com.smith.fcauto.device.DeviceHealth
 import java.nio.ByteBuffer
 
@@ -219,6 +220,7 @@ class CaptureService : Service() {
 
                 latest = bmp
                 sink?.invoke(bmp)
+                DatasetRecorder.maybeSave(applicationContext, bmp)
             } catch (t: Throwable) {
                 Fsm.status = "error captura: ${t.javaClass.simpleName}"
                 try {

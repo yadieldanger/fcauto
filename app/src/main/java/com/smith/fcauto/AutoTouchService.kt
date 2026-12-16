@@ -62,7 +62,10 @@ class AutoTouchService : AccessibilityService() {
     }
 
     fun tap(x: Float, y: Float, holdMs: Long = 40L) {
-        main.post { oneShot(Path().apply { moveTo(x, y) }, holdMs) }
+        main.post {
+            val p = Path().apply { moveTo(x, y) }
+            if (stroke != null) combinedAction(p, holdMs) else oneShot(p, holdMs)
+        }
     }
 
     /**
@@ -72,17 +75,18 @@ class AutoTouchService : AccessibilityService() {
      */
     fun hold(x: Float, y: Float, ms: Long) {
         main.post {
-            if (stroke != null) combinedHold(x, y, ms)
-            else oneShot(Path().apply { moveTo(x, y) }, ms)
+            val p = Path().apply { moveTo(x, y) }
+            if (stroke != null) combinedAction(p, ms) else oneShot(p, ms)
         }
     }
 
     fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long = 160L) {
         main.post {
-            oneShot(Path().apply {
+            val p = Path().apply {
                 moveTo(x1, y1)
                 lineTo(x2, y2)
-            }, ms)
+            }
+            if (stroke != null) combinedAction(p, ms) else oneShot(p, ms)
         }
     }
 
@@ -192,12 +196,17 @@ class AutoTouchService : AccessibilityService() {
         }
     }
 
-    private fun combinedHold(x: Float, y: Float, ms: Long) {
+    /**
+     * Gesto combinado de dos dedos: el primer dedo mantiene el joystick en su
+     * destino actual y el segundo toca/arrastra el botón indicado. El botón
+     * puede ser tap, swipe de tiro o hold de sprint. Al terminar, el callback
+     * encadena el siguiente segmento del joystick.
+     */
+    private fun combinedAction(action: Path, ms: Long) {
         val gen = ++token
-        val joyDur = max(SEG_MS, ms + 60L)
+        val holdMs = max(1L, ms)
+        val joyDur = max(SEG_MS, holdMs + 60L)
 
-        // El dedo del joystick nace directamente en el destino: mantener la
-        // dirección mientras el otro dedo pulsa sprint.
         val jx = targetX
         val jy = targetY
         val jp = Path().apply {
@@ -205,9 +214,7 @@ class AutoTouchService : AccessibilityService() {
             lineTo(jx + 0.5f, jy)
         }
         val js = GestureDescription.StrokeDescription(jp, 0, joyDur, true)
-
-        val bp = Path().apply { moveTo(x, y) }
-        val bs = GestureDescription.StrokeDescription(bp, 0, max(1L, ms))
+        val bs = GestureDescription.StrokeDescription(action, 0, holdMs)
 
         stroke = js
         fingerX = jx + 0.5f

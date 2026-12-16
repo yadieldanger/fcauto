@@ -22,6 +22,7 @@ import com.smith.fcauto.bot.BotEngine
 import com.smith.fcauto.calib.CalibrationActivity
 import com.smith.fcauto.device.DeviceHealth
 import com.smith.fcauto.device.HyperOs
+import com.smith.fcauto.templates.TemplateEditorActivity
 
 class MainActivity : Activity() {
 
@@ -150,12 +151,37 @@ class MainActivity : Activity() {
             val mgr = getSystemService(MediaProjectionManager::class.java)
             startActivityForResult(mgr.createScreenCaptureIntent(), reqProjection)
         }
-        action("4 · Calibrar controles") {
+        action("4 · Calibrar controles y equipos") {
             if (!CaptureService.active) {
                 toast("Primero iniciá la captura y entrá al partido")
                 return@action
             }
             startActivity(Intent(this, CalibrationActivity::class.java))
+        }
+        action("5 · Editor de plantillas (lobby, resultado, pausa)") {
+            if (!CaptureService.active) {
+                toast("Primero iniciá la captura y poné en pantalla el botón que querés detectar")
+                return@action
+            }
+            val frame = CaptureService.latest?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            if (frame == null) {
+                toast("Todavía no hay frame de captura")
+                return@action
+            }
+            Fsm.autoEnabled = false
+            BotEngine.instance?.dropInput()
+            TemplateEditorActivity.frozenFrame = frame
+            startActivity(Intent(this, TemplateEditorActivity::class.java))
+        }
+        action("Reiniciar muestras de equipo") {
+            com.smith.fcauto.perception.TeamClassifier(this).clear()
+            toast("Muestras de equipo borradas. Volvé a calibrar equipos (3 muestras propias y 3 rivales).")
+        }
+        action("Grabar capturas para entrenar el modelo (ON/OFF)") {
+            val on = com.smith.fcauto.dataset.DatasetRecorder.toggle(this)
+            val dir = com.smith.fcauto.dataset.DatasetRecorder.dir(this)
+            if (on) toast("Grabando ~2 fps en ${dir.absolutePath}. Se detiene solo a los ${com.smith.fcauto.dataset.DatasetRecorder.MAX_FRAMES} frames.")
+            else toast("Grabación detenida. ${com.smith.fcauto.dataset.DatasetRecorder.count} frames en ${dir.absolutePath}")
         }
 
         if (HyperOs.isXiaomiFamily()) {
@@ -257,6 +283,15 @@ class MainActivity : Activity() {
             if (battery) "batería sin restricciones (Android)" else "batería optimizada por Android"
         )
         row(if (capture) "OK" else "--", if (capture) "captura activa" else "captura detenida")
+        val tplCount = runCatching { com.smith.fcauto.templates.TemplateStore.load(this).size }.getOrDefault(0)
+        row(if (tplCount > 0) "OK" else "--", "$tplCount plantillas de menú/pausa guardadas")
+        val teamsOk = com.smith.fcauto.perception.TeamClassifier(this).hasProfiles()
+        row(if (teamsOk) "OK" else "--", if (teamsOk) "equipos calibrados (histograma)" else "equipos sin calibrar")
+        val ds = com.smith.fcauto.dataset.DatasetRecorder
+        row(
+            if (ds.enabled) "REC" else "--",
+            "dataset para entrenar: ${ds.count}/${ds.MAX_FRAMES}" + (ds.lastError?.let { " · $it" } ?: "")
+        )
         diag.text = sb.toString().trimEnd()
 
         when {
@@ -279,7 +314,7 @@ class MainActivity : Activity() {
         }
 
         val rom = if (HyperOs.isXiaomiFamily()) " · HyperOS/MIUI" else ""
-        deviceLine.text = "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}$rom · fcauto 1.2"
+        deviceLine.text = "${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}$rom · fcauto 1.3"
     }
 
     @Deprecated("Activity result API")

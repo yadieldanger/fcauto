@@ -4,7 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 
-data class PlayerView(val det: Det, val team: Int)   // 0 propio · 1 rival · -1 dudoso
+data class PlayerView(val det: Det, val team: Int, val conf: Float = 0f)   // 0 propio · 1 rival · -1 dudoso
 
 data class MatchState(
     val tMs: Long,
@@ -20,6 +20,7 @@ class Perception(ctx: Context) {
     private val app = ctx.applicationContext
     private val detector = Detector(app)
     private val tracker = BallTracker()
+    private val spotter = BallSpotter()
     private val teams = TeamClassifier(app)
     private val mapper = PitchMapper(app)
 
@@ -28,10 +29,15 @@ class Perception(ctx: Context) {
 
     fun process(frame: Bitmap, tMs: Long = SystemClock.uptimeMillis()): MatchState {
         val dets = detector.detect(frame)
-        val ball = tracker.update(dets)
+        val ball = tracker.update(dets, frame.width, frame.height, tMs) { hint ->
+            spotter.find(frame, hint)
+        }
         val players = dets
             .filter { it.cls == ObjClass.PLAYER }
-            .map { PlayerView(it, teams.teamOf(frame, it)) }
+            .map {
+                val guess = teams.classify(frame, it)
+                PlayerView(it, guess.team, guess.conf)
+            }
         val field = ball?.takeIf { mapper.ready }?.let { mapper.map(it.x, it.y) }
         return MatchState(tMs, frame.width, frame.height, ball, players, field)
     }

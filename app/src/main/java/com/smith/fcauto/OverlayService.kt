@@ -127,6 +127,27 @@ class OverlayService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }
+        btn("PLANTILLAS") {
+            Fsm.autoEnabled = false
+            BotEngine.instance?.dropInput()
+            val frame = CaptureService.latest?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            if (frame == null) {
+                setWarning("Sin frame: activá la captura antes de crear plantillas")
+            } else {
+                com.smith.fcauto.templates.TemplateEditorActivity.frozenFrame = frame
+                startActivity(
+                    Intent(this, com.smith.fcauto.templates.TemplateEditorActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+        btn("DATOS ON/OFF") {
+            val on = com.smith.fcauto.dataset.DatasetRecorder.toggle(this)
+            setWarning(
+                if (on) "Grabando dataset (~2 fps) en ${com.smith.fcauto.dataset.DatasetRecorder.dir(this).absolutePath}"
+                else "Dataset detenido: ${com.smith.fcauto.dataset.DatasetRecorder.count} frames guardados"
+            )
+        }
         btn("AJUSTES") {
             startActivity(
                 Intent(this, MainActivity::class.java)

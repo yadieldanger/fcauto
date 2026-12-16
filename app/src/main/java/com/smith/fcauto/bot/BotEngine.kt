@@ -27,22 +27,30 @@ class BotEngine(ctx: Context) {
     private val policy = Policy(app, input, joy)
     private val menu = MenuFsm(app, input)
     private val main = Handler(Looper.getMainLooper())
+    private val control = ControlLoop(50L) { controlTick() }
 
     private var loop: PerceptionLoop? = null
     private var lastFrame = 0L
     private var lastHealthCheck = 0L
     private var fps = 0f
 
+    @Volatile private var latestState: MatchState? = null
+    @Volatile private var latestAt = 0L
+
     fun start() {
         if (loop != null) return
-        loop = PerceptionLoop(app) { frame, st -> onState(frame, st) }
         instance = this
+        loop = PerceptionLoop(app) { frame, st -> onState(frame, st) }
+        control.start()
     }
 
     fun stop() {
+        control.stop()
         loop?.stop()
         loop = null
+        latestState = null
         joy.release()
+        policy.reset()
         instance = null
     }
 
@@ -62,6 +70,8 @@ class BotEngine(ctx: Context) {
             fps = 0.9f * fps + 0.1f * (1000f / (now - lastFrame).coerceAtLeast(1L))
         }
         lastFrame = now
+        latestState = st
+        latestAt = now
         Fsm.fps = fps
         lastState = st
 
@@ -77,20 +87,43 @@ class BotEngine(ctx: Context) {
 
         menu.tick(frame, st.players.size)
 
-        if (Fsm.screen == "match" && Fsm.autoEnabled) {
-            policy.tick(st)
-        } else {
-            joy.release()
-            policy.reset()
-        }
-
+        val ds = if (com.smith.fcauto.dataset.DatasetRecorder.enabled)
+            " · dataset ${com.smith.fcauto.dataset.DatasetRecorder.count}" else ""
         Fsm.status = when {
             !Fsm.autoEnabled && CaptureService.warning != null -> "pausado"
             !Fsm.autoEnabled -> "manual"
             Fsm.screen == "match" -> "auto · ${policy.mode}"
+            Fsm.screen == "paused" -> "auto · pausado por plantilla"
             else -> "auto · lobby"
-        }
+        } + ds
 
         main.post { OverlayService.instance?.render(st, Fsm.status) }
+    }
+
+    /**
+     * Tick de control a 20 Hz. La percepción puede ir a 5-10 FPS en un Redmi;
+     * acá se extrapola el balón unos ms y se recalcula la dirección del
+     * joystick, los disparos y los quites con el estado más reciente.
+     */
+    private fun controlTick() {
+        val st = latestState
+        val now = SystemClock.uptimeMillis()
+        if (!Fsm.autoEnabled || Fsm.screen != "match" || st == null || now - latestAt > 650L) {
+            if (policy.mode != "idle") policy.reset()
+            return
+        }
+        val dtSec = (now - st.tMs).coerceIn(0L, 300L) / 1000f
+        val ball = st.ball?.let { b ->
+            b.copy(
+                x = (b.x + b.vx * dtSec).coerceIn(0f, st.w.toFloat()),
+                y = (b.y + b.vy * dtSec).coerceIn(0f, st.h.toFloat())
+            )
+        }
+        try {
+            policy.tick(st.copy(tMs = now, ball = ball))
+        } catch (t: Throwable) {
+            Fsm.status = "error control: ${t.javaClass.simpleName}"
+            policy.reset()
+        }
     }
 }
