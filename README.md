@@ -4,6 +4,11 @@ Bot de auto-juego para EA SPORTS FC Mobile. Corre en el teléfono, sin root.
 Menú flotante, captura de pantalla, detección de jugadores/balón y control por
 gestos de accesibilidad.
 
+## Licencia
+
+[Uso personal únicamente](LICENSE): podés descargar, modificar y usar el
+proyecto para uso personal. No se permite comercializarlo ni distribuirlo.
+
 ---
 
 ## Arquitectura
