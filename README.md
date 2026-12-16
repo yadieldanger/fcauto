@@ -40,21 +40,30 @@ como camino opcional documentado en el roadmap.
 ## Requisitos
 
 - Android 8.0+ (API 26), arm64.
-- Modelo `yolo11n.tflite` en `app/src/main/assets/` (obligatorio).
+- Modelo `yolo11n.tflite` en `app/src/main/assets/` (incluido en el APK).
 - Permiso de overlay (`SYSTEM_ALERT_WINDOW`).
 - Servicio de accesibilidad activado.
 - Aceptar la captura de pantalla (MediaProjection).
 
-## Modelo
+## Modelo (incluido)
+
+El APK ya trae `assets/yolo11n.tflite`: YOLO11n COCO float32, entrada
+`[1,640,640,3]` normalizada a `/255`, salida `[1,84,8400]`.
+
+Para regenerarlo:
 
 ```bash
-pip install ultralytics
+pip install "ultralytics==8.3.0" tensorflow-cpu onnx onnxruntime onnx2tf onnxscript \
+            onnxslim tf_keras sng4onnx onnx_graphsurgeon
 yolo export model=yolo11n.pt format=tflite imgsz=640
 cp yolo11n_saved_model/yolo11n_float32.tflite app/src/main/assets/yolo11n.tflite
 ```
 
-Debe ser exportación **float32**. El detector lee el layout de salida
-(`[1,84,8400]` o `[1,8400,84]`) y normaliza la entrada a `/255`.
+Ojo: `ultralytics>=8.4` deriva TFLite a LiteRT y solo exporta en Linux x86 o
+macOS; en Windows hay que usar 8.3.0. El paso final de metadatos falla con
+`ModuleNotFoundError: imp` en Python 3.13+, pero el `.tflite` ya quedó escrito
+y es válido. El detector lee los dos layouts de salida (`[1,84,8400]` o
+`[1,8400,84]`).
 
 Clases COCO usadas: `person` (0) y `sports ball` (32). Un modelo fine-tuneado
 con clases propias mejora el balón: reemplazá el archivo y ajustá los ids en
