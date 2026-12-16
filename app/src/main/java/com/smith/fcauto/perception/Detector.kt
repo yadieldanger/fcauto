@@ -47,6 +47,12 @@ class Detector(ctx: Context, modelAsset: String = "yolo11n.tflite") {
     private val anchors: Int
     private val channelMajor: Boolean
 
+    // Reusados en cada frame: en un Redmi la basura de 1,6 MB por frame hace GC y tirones.
+    private val lbBmp = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+    private val lbCanvas = Canvas(lbBmp)
+    private val lbPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val px = IntArray(SIZE * SIZE)
+
     init {
         val afd = ctx.assets.openFd(modelAsset)
         interp = FileInputStream(afd.fileDescriptor).use { fis ->
@@ -68,7 +74,6 @@ class Detector(ctx: Context, modelAsset: String = "yolo11n.tflite") {
     fun detect(frame: Bitmap): List<Det> {
         val lb = letterbox(frame)
 
-        val px = IntArray(SIZE * SIZE)
         lb.bmp.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
 
         inBuf.rewind()
@@ -120,14 +125,12 @@ class Detector(ctx: Context, modelAsset: String = "yolo11n.tflite") {
         val padX = (SIZE - nw) / 2f
         val padY = (SIZE - nh) / 2f
 
-        val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val c = Canvas(out)
-        c.drawColor(Color.rgb(PAD, PAD, PAD))
-        c.drawBitmap(
+        lbCanvas.drawColor(Color.rgb(PAD, PAD, PAD))
+        lbCanvas.drawBitmap(
             src, null, RectF(padX, padY, padX + nw, padY + nh),
-            Paint(Paint.FILTER_BITMAP_FLAG)
+            lbPaint
         )
-        return Letterboxed(out, scale, padX, padY)
+        return Letterboxed(lbBmp, scale, padX, padY)
     }
 
     private fun nms(cands: List<Det>): List<Det> {

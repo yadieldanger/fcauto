@@ -39,7 +39,8 @@ como camino opcional documentado en el roadmap.
 
 ## Requisitos
 
-- Android 8.0+ (API 26), arm64.
+- Android 8.0+ (API 26), arm64. Probado a compilar contra SDK 35; pensado para
+  Redmi/POCO con HyperOS 1, 2 o 3 (Android 13/14/15) y Android stock.
 - Modelo `yolo11n.tflite` en `app/src/main/assets/` (incluido en el APK).
 - Permiso de overlay (`SYSTEM_ALERT_WINDOW`).
 - Servicio de accesibilidad activado.
@@ -96,12 +97,57 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 1. Instalar y abrir `fcauto`.
 2. Botón 1: conceder overlay.
 3. Botón 2: activar el servicio de accesibilidad.
-4. Abrir FC Mobile y entrar a un partido (o al lobby).
-5. Botón 3 en `fcauto`: aceptar captura y arrancar.
-6. Overlay → `CALIBRAR`: tocar centro del joystick, tiro, pase, sprint, tu
+4. En Redmi/POCO con HyperOS, completar además los botones de **Autostart**,
+   **Batería → Sin restricciones** y **Otros permisos** (ver abajo).
+5. Abrir FC Mobile y entrar a un partido (o al lobby).
+6. Botón 3 en `fcauto`: aceptar captura y arrancar.
+7. Overlay → `CALIBRAR`: tocar centro del joystick, tiro, pase, sprint, tu
    jugador y un rival. Se guarda en prefs.
-7. Overlay → `DEBUG` para ver cajas y estado.
-8. Overlay → `AUTO ON`.
+8. Overlay → `DEBUG` para ver cajas y estado.
+9. Overlay → `AUTO ON`.
+
+APK compilado: `dist/fcauto-v1.2-debug.apk` (debug-signed, arm64).
+
+## Redmi / POCO / HyperOS (MIUI)
+
+HyperOS no es Android stock. Lo que cambia y lo que se corrigió en v1.2:
+
+| Comportamiento de HyperOS | Efecto en fcauto | Corrección |
+|---|---|---|
+| Android 14+ exige FGS `mediaProjection` **antes** de `getMediaProjection` | crash/`SecurityException` al iniciar captura | `CaptureService` arranca en foreground, pide el token y recién ahí crea el display |
+| Android 14+ exige `MediaProjection.Callback` antes de `createVirtualDisplay` | `IllegalStateException` | callback registrado, con parada limpia y resize por rotación |
+| Mata servicios en segundo plano | el panel flotante desaparecía | `OverlayService` ahora también es foreground (`specialUse`) |
+| Apaga la accesibilidad al forzar la app (Ultra Battery Saver, limpieza de RAM) | el bot seguía "jugando" sin tocar la pantalla | monitor cada 1 s: pausa AUTO, avisa en el panel y en la notificación |
+| Joystick por `continueStroke` se corta si un frame tarda | el jugador se quedaba quieto en Redmi lentos | segmentos encadenados por callback, no por frame; el dedo queda apoyado |
+| Sprint con un `dispatchGesture` aparte cancelaba el joystick | no se podía esprintar y moverse | gesto de dos dedos: joystick + sprint en el mismo `GestureDescription` |
+| Permisos ocultos de MIUI | overlay/autostart/batería no funcionan | botones directos a Autostart, Batería y Otros permisos, con fallback a la ficha de la app |
+
+### Pasos en el teléfono
+
+1. Instalar el APK. Si Android muestra **"Ajustes restringidos"** al intentar
+   activar accesibilidad (pasa al instalar desde el navegador/archivo):
+   Ajustes → Apps → fcauto → menú ⋮ → **Permitir ajustes restringidos**.
+2. Abrir `fcauto` y usar los botones de la sección **HYPEROS / MIUI**:
+   - **Autostart** → activar fcauto.
+   - **Batería → Sin restricciones** → elegir *Sin restricciones* (no
+     *Ahorro de batería*).
+   - **Otros permisos** → permitir *ventanas emergentes en segundo plano* /
+     *mostrar ventanas emergentes mientras se ejecuta en segundo plano*.
+3. En **Recientes**, deslizar la tarjeta de fcauto hacia abajo para
+   bloquearla (candado). No cerrarla con la papelera ni con "Limpiar todo".
+4. No usar **Ultra Battery Saver** durante el partido: HyperOS fuerza la
+   detención de la app y Android le quita la accesibilidad.
+5. Iniciar captura desde fcauto, volver a FC Mobile y pulsar `AUTO ON` en el
+   panel. Si HyperOS apaga la accesibilidad, el panel y la notificación lo
+   dicen; volver a fcauto, reactivarla y pulsar `AUTO ON`.
+
+Referencias usadas para el comportamiento del ROM:
+[Don't kill my app — Xiaomi](https://dontkillmyapp.com/xiaomi) y
+[hyperos-accessibility-fix](https://github.com/chkndrp/hyperos-accessibility-fix)
+(documenta que HyperOS fuerza la detención y Android elimina el permiso de
+accesibilidad). Los intents de Autostart/Batería son actividades internas del
+ROM y pueden cambiar entre versiones; por eso cada uno tiene fallback a la
+ficha de la app.
 
 ## Ajustes
 
@@ -116,7 +162,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `h * 0.13f` | `Policy.kt` | presión que dispara el pase |
 | `h * 0.17f` | `Policy.kt` | distancia de esquive al rival |
 | 500 / 320 / 240 ms | `Policy.kt` | cooldowns de tiro, pase, sprint |
-| `SEG_MS` 120 | `AutoTouchService.kt` | duración de cada segmento del joystick |
+| `SEG_MS` 100 | `AutoTouchService.kt` | duración de cada segmento del joystick |
 | 0.82 | `MenuFsm.kt` | umbral de plantilla |
 | `scale` 0.125 | `TemplateMatcher.kt` | resolución de matching |
 

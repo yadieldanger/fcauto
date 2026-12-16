@@ -21,6 +21,12 @@ import kotlin.math.hypot
 
 class CalibrationActivity : Activity() {
 
+    companion object {
+        /** Frame congelado por el overlay antes de abrir esta pantalla. */
+        @Volatile var frozenFrame: Bitmap? = null
+        @Volatile var frozenDets: List<Det>? = null
+    }
+
     private val steps = listOf(
         "toca el CENTRO del joystick",
         "toca el boton de TIRO",
@@ -49,14 +55,17 @@ class CalibrationActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val bmp = CaptureService.latest
+        val bmp = frozenFrame ?: CaptureService.latest
+        val cachedDets = frozenDets
+        frozenFrame = null
+        frozenDets = null
         if (bmp == null) {
             Toast.makeText(this, "sin frame: activa la captura primero", Toast.LENGTH_LONG).show()
             finish()
             return
         }
         frame = bmp
-        dets = runCatching { Detector(this).detect(bmp) }.getOrDefault(emptyList())
+        dets = cachedDets ?: runCatching { Detector(this).detect(bmp) }.getOrDefault(emptyList())
 
         val root = FrameLayout(this)
         val img = ImageView(this).apply {

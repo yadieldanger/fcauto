@@ -13,7 +13,7 @@ class AccessibilityBackend : InputBackend {
     }
 
     override fun hold(x: Float, y: Float, ms: Long) {
-        svc?.tap(x, y, ms)
+        svc?.hold(x, y, ms)
     }
 
     override fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long) {
