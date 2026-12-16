@@ -39,8 +39,8 @@ como camino opcional documentado en el roadmap.
 
 ## Requisitos
 
-- Android 8.0+ (API 26), arm64. Probado a compilar contra SDK 35; pensado para
-  Redmi/POCO con HyperOS 1, 2 o 3 (Android 13/14/15) y Android stock.
+- Android 8.0+ (API 26), arm64. Compilado contra SDK 35; pensado para
+  Redmi/POCO con HyperOS 1, 2 o 3 (Android 14+) y Android stock.
 - Modelo `yolo11n.tflite` en `app/src/main/assets/` (incluido en el APK).
 - Permiso de overlay (`SYSTEM_ALERT_WINDOW`).
 - Servicio de accesibilidad activado.
